@@ -1968,7 +1968,8 @@ function smartSpot(inst){const d=inst.def;
  if(["bed","storage","sofa","desk"].includes(d.cat)||FRONTED(d)||isTV(d)){
   for(const k of[0,2,3,1]){const rot=[0,2,1,3].indexOf(k),F=fp(d,rot),ex=F[0]/2,ez=F[1]/2,m=.012;
    const along=k<2,lim=along?W/2-ex:D/2-ez;if(lim<0)continue;const ts=[];for(let t=0;t<=lim+1e-6;t+=.1){ts.push(t);if(t>0)ts.push(-t);}
-   for(const t of ts){const x=k===0||k===1?t:(k===2?-W/2+ex+m:W/2-ex-m),z=k===2||k===3?t:(k===0?-D/2+ez+m:D/2-ez-m);const r=fit(inst,x,z,rot);if(r){r.rot=rot;return r;}}}}
+   let wb=null;try{wb=winBox(winOf());}catch(e){}
+   for(const t of ts){const x=k===0||k===1?t:(k===2?-W/2+ex+m:W/2-ex-m),z=k===2||k===3?t:(k===0?-D/2+ez+m:D/2-ez-m);if(k===0&&wb&&d.h>wb.y0-.02&&x-ex<wb.x1+.12&&x+ex>wb.x0-.12)continue;const r=fit(inst,x,z,rot);if(r){r.rot=rot;return r;}}}}
  return null;}
 
 /* ================= instances ================= */
@@ -2059,7 +2060,7 @@ function clampTarget(){const t=controls.target,c=V(clamp(t.x,-W/2,W/2),clamp(t.y
 /* ================= day / night ================= */
 const SUN_I='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const MOON_I='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
-const LT={exp:.9,hemi:.42,sun:2.0,fill:.22,env:.55,glow:.45,tm:"aces"};const TMS={aces:THREE.ACESFilmicToneMapping,linear:THREE.LinearToneMapping,reinhard:THREE.ReinhardToneMapping,cineon:THREE.CineonToneMapping};
+const LT={exp:.9,hemi:.38,sun:2.1,fill:.18,env:.45,glow:.45,tm:"aces"};const TMS={aces:THREE.ACESFilmicToneMapping,linear:THREE.LinearToneMapping,reinhard:THREE.ReinhardToneMapping,cineon:THREE.CineonToneMapping};
 const DN={k:0,cA:new THREE.Color(),cB:new THREE.Color(),t:0};
 function applyDayNight(k){if(k===undefined)k=DN.k;else DN.k=k;const L=(a,b)=>a+(b-a)*k,C=(a,b)=>DN.cA.set(a).lerp(DN.cB.set(b),k);
  {const tm=TMS[LT.tm]||THREE.ACESFilmicToneMapping;if(renderer.toneMapping!==tm){renderer.toneMapping=tm;scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true);});}}hemi.intensity=L(LT.hemi,.08);sun.intensity=L(LT.sun,.15);fillL.intensity=L(LT.fill,.03);sun.color.copy(C("#fff3e2","#8fa6d6"));const ei=L(LT.env,.18);
@@ -2072,7 +2073,7 @@ $("#dayBtn").onclick=()=>{S.night=!S.night;sfx("blip");$("#dayBtn").innerHTML=DN
 /* ================= thumbnails (lazy) ================= */
 const BLANK="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 const THUMB={},TQ=[];let TR=null,TS=null,TC=null;
-function thumbInit(){TR=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});TR.setSize(180,180);TR.outputEncoding=THREE.sRGBEncoding;TR.toneMapping=THREE.ACESFilmicToneMapping;TS=new THREE.Scene();TS.environment=envFor(TR);TS.add(new THREE.HemisphereLight("#ffffff","#b8b1a4",.6));const dl=new THREE.DirectionalLight("#fff",1.3);dl.position.set(3,5,4);TS.add(dl);TC=new THREE.PerspectiveCamera(30,1,.01,50);}
+function thumbInit(){TR=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});TR.setSize(180,180);TR.outputEncoding=THREE.sRGBEncoding;TR.toneMapping=THREE.ACESFilmicToneMapping;TR.toneMappingExposure=.88;TS=new THREE.Scene();TS.environment=envFor(TR);TS.add(new THREE.HemisphereLight("#ffffff","#b8b1a4",.38));const dl=new THREE.DirectionalLight("#fff",1.15);dl.position.set(3,5,4);TS.add(dl);TC=new THREE.PerspectiveCamera(30,1,.01,50);}
 function queueThumb(id){if(!THUMB[id]&&!TQ.includes(id))TQ.push(id);}
 function renderThumb(id){const d=DEF[id];const g=new THREE.Group();d.build(g);TS.add(g);const b=new THREE.Box3().setFromObject(g),c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3());const m=Math.max(s.x,s.y,s.z,.1);const dir=d.kind==="wall"?V(.25,.1,1):d.kind==="rug"?V(.5,1.4,.9):V(1,.75,1.35);TC.position.copy(c).add(dir.normalize().multiplyScalar(m/(2*Math.tan(15*Math.PI/180))*1.05));TC.lookAt(c);TR.render(TS,TC);THUMB[id]=TR.domElement.toDataURL();TS.remove(g);
  document.querySelectorAll(`img[data-t="${id}"]`).forEach(im=>im.src=THUMB[id]);}
@@ -2555,7 +2556,9 @@ function ctr(i){return[i.x,i.z];}
 function inCone(a,f,b,cos,maxd){const v=[b[0]-a[0],b[1]-a[1]],L=Math.hypot(v[0],v[1]);if(L<.05||L>maxd)return 0;return(v[0]*f[0]+v[1]*f[1])/L>=cos?L:0;}
 function orientFacts(){const out=[],ng=[],ok=[];const fl=S.items.filter(i=>i.def.kind!=="wall"&&i.def.kind!=="ceil"&&i.def.kind!=="rug");
  const seats=fl.filter(i=>isSeat(i.def)||i.def.cat==="bed");
+ let WB=null;try{WB=winBox(winOf());}catch(e){}
  fl.forEach(i=>{const d=i.def,g=wallGaps(i),bw=backWall(i.rot),fw=facingWall(i.rot),f=fvec(i.rot),n=d.name;const backOn=g[bw]<.15,frontOn=g[fw]<.15;
+  if(WB&&!i.onSurf&&g[0]<.45&&d.h>WB.y0+.05){const b=boxOf(i);if(b.x0<WB.x1-.05&&b.x1>WB.x0+.05){out.push(`- ${n}: 【注意】背が高く、窓の前をふさいでいる（窓が隠れて部屋が暗くなる）`);ng.push([i,`${n}が窓の前をふさいでいる`]);}}
   if(d.cat==="bed"){if(backOn){out.push(`- ${n}: 【向きOK】ヘッドボード（枕側）が${WN[bw]}に付いている`);ok.push(i);}else{const side=[0,1,2,3].filter(k=>k!==bw&&k!==fw&&g[k]<.15);if(side.length)out.push(`- ${n}: 【向きOK】側面を${WN[side[0]]}に寄せている（枕側は${WN[bw]}方向）`);else{out.push(`- ${n}: 【注意】どの壁にも付いておらず、部屋の中に浮いている`);ng.push([i,"ベッドがどの壁にも付いていない"]);}}return;}
   if(isTV(d)){const vs=seats.filter(s=>s!==i&&inCone(ctr(i),f,ctr(s),.64,5)).map(s=>s.def.name);
    if(frontOn&&!backOn){out.push(`- ${n}: 【向きNG】画面が${WN[fw]}を向いていて見えない`);ng.push([i,`${n}の画面が壁を向いている`]);}
@@ -2606,7 +2609,7 @@ new ResizeObserver(()=>{resize();if(S.mode==="build")setSheet(SH.st);}).observe(
 function loop(now){requestAnimationFrame(loop);pumpThumbs();if(CO)posCoach();if(S.mode!=="build")return;if(tw)stepTween(now);else{controls.update();clampTarget();}stepAnim(now);stepDN(now);updateWalls();if(helper)helper.update();renderer.render(scene,camera);}
 try{thumbInit();}catch(e){}
 if(SAVE._legacy){let m=0;CLIENTS.forEach(c=>{if(SAVE.best[c.id]!=null)m+=rewardOf(c,SAVE.best[c.id]);});SAVE.money=(SAVE.money||0)+m;delete SAVE._legacy;persist();}
-window.__RO={LT,apply:()=>applyDayNight(),renderer,scene,hemi,sun,fillL};
+window.__RO={LT,apply:()=>applyDayNight(),renderer,scene,hemi,sun,fillL,thumb:()=>({TR,TS})};
 if(/github\.io$/.test(location.hostname)){const ts=document.createElement("script");ts.src="tune.js?t="+Math.floor(Date.now()/6e4);document.head.appendChild(ts);}
 renderTabs();requestAnimationFrame(loop);kenneyLoad(()=>{goTitle();$("#loading").hidden=true;});
 })();
